@@ -1,0 +1,45 @@
+name: Grype Vulnerability Scan
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      image:
+        description: 'Container image to scan (e.g. alpine:latest)'
+        required: false
+        default: 'alpine:latest'
+
+jobs:
+  grype-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull grype image
+        run: docker pull ghcr.io/kelleyblackmore/rhel8-grype:sha-af0e0c0
+
+      - name: Run Grype vulnerability scan
+        env:
+          TARGET_IMAGE: ${{ github.event.inputs.image || 'alpine:latest' }}
+        run: |
+          echo "Scanning image: ${TARGET_IMAGE}"
+          docker run --rm \
+            ghcr.io/kelleyblackmore/rhel8-grype:sha-af0e0c0 \
+            grype "${TARGET_IMAGE}" --output table
